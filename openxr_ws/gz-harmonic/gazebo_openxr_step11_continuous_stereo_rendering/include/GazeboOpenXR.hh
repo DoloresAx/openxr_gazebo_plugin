@@ -47,6 +47,7 @@ public:
     Q_INVOKABLE QString calibrationPhase() const;
     Q_INVOKABLE int calibrationStateNumber() const;
     Q_INVOKABLE int calibrationSeconds() const;
+    Q_INVOKABLE int calibrationDuration() const;
     Q_INVOKABLE QString calibrationReportPath() const;
     // AKM END
 
@@ -84,7 +85,8 @@ private:
     void PostStatus(const QString &status);
     void OnRender();
     void RunStereoDiagnostic(bool requested);
-    bool ServiceStereo(bool requested, bool continuous);
+    bool ServiceStereo(bool requested, bool continuous,
+                       bool renderUntrackedFrame = true);
 
     // AKM ADD
     QuestCalibration calibration_;

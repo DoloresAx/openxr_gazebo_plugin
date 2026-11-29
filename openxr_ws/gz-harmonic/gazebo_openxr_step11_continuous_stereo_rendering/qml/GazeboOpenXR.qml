@@ -113,12 +113,13 @@ Rectangle {
                 property int stepNumber: 0
                 property int totalSteps: 24
                 property int seconds: 0
+                property int duration: 10
                 property string reportPath: ""
 
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: "Calibration takes at least 12 minutes. Do not force any 90-degree head pose or 1-metre movement; cancel if unsafe. Restart calibration after an OpenXR recenter."
+                    text: "Calibration holds take about 3 minutes 45 seconds, plus movement time. Do not force 90-degree head poses or 0.2-metre movements; cancel if unsafe. Restart after an OpenXR recenter."
                     color: "#fbbf24"
                 }
 
@@ -152,14 +153,15 @@ Rectangle {
                     Layout.fillWidth: true
                     font.pixelSize: 20
                     font.bold: true
-                    text: "Count UP: " + calibrationPanel.seconds + " / 30 sec"
+                    text: "Count UP: " + calibrationPanel.seconds +
+                          " / " + calibrationPanel.duration + " sec"
                     color: "white"
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
                     Button {
-                        text: "READY - Start 30s hold"
+                        text: "READY - Start hold"
                         enabled: calibrationPanel.state === "instruction"
                         onClicked: GazeboOpenXR.calibrationReady()
                     }
@@ -209,6 +211,7 @@ Rectangle {
                         calibrationPanel.phase = GazeboOpenXR.calibrationPhase()
                         calibrationPanel.stepNumber = GazeboOpenXR.calibrationStateNumber()
                         calibrationPanel.seconds = GazeboOpenXR.calibrationSeconds()
+                        calibrationPanel.duration = GazeboOpenXR.calibrationDuration()
                         calibrationPanel.reportPath = GazeboOpenXR.calibrationReportPath()
                     }
                 }

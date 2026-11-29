@@ -517,9 +517,25 @@ bool XRRuntime::RenderFrame(uint32_t leftTexture, uint32_t rightTexture)
             trackingUnavailable_ = false;
             // AKM END
             // AKM ADD
-            // STEP 32C / PHASE C: After applying converted eye poses and
-            // rendering updated Gazebo cameras, copy those new textures here.
-            frameSucceeded = CopyStereoFrame(leftTexture, rightTexture);
+            // Update Gazebo's eye cameras from the same valid head pose before
+            // copying this frame into the OpenXR swapchains.
+            if (trackedPoseObserver_)
+            {
+                XrPosef head = views[0].pose;
+                head.position.x = 0.5f *
+                    (views[0].pose.position.x + views[1].pose.position.x);
+                head.position.y = 0.5f *
+                    (views[0].pose.position.y + views[1].pose.position.y);
+                head.position.z = 0.5f *
+                    (views[0].pose.position.z + views[1].pose.position.z);
+                if (!trackedPoseObserver_(head))
+                {
+                    status_ = "Gazebo tracked camera update failed";
+                    frameSucceeded = false;
+                }
+            }
+            if (frameSucceeded)
+                frameSucceeded = CopyStereoFrame(leftTexture, rightTexture);
             if (frameSucceeded)
             {
                 if (!stereoFrameCopied_)

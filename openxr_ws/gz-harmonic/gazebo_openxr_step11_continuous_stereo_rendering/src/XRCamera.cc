@@ -1,6 +1,7 @@
 #include "XRCamera.hh"
 #include "TextureBlit.hh"
 #include "TextureValidation.hh"
+#include "XRPoseConverter.hh"
 
 #include <iostream>
 
@@ -81,7 +82,7 @@ bool XRCamera::CreateStereoCameras()
             camera->SetHFOV(gz::math::Angle(1.57));
             camera->SetNearClipPlane(0.05);
             camera->SetFarClipPlane(1000.0);
-            camera->SetLocalPose(gz::math::Pose3d(0, y, 1.6, 0, 0, 0));
+            camera->SetLocalPose(gz::math::Pose3d(0, y, 2.0, 0, 0, 0));
             scene_->RootVisual()->AddChild(camera);
         }
         return camera;
@@ -200,6 +201,82 @@ bool XRCamera::UpdateStereoFrame()
     return true;
 }
 
+bool XRCamera::UpdateTrackedPose(const XrPosef &headPose)
+{
+    if (!stereoRenderReady_ || !scene_ || !scene_->IsInitialized() ||
+        !leftEye_ || !rightEye_)
+    {
+        return false;
+    }
+
+    const auto current = XRPoseConverter::Orientation(headPose.orientation);
+    const auto currentPosition = XRPoseConverter::Position(headPose.position);
+    if (!neutralHeadOrientation_ || !neutralHeadPosition_)
+    {
+        neutralHeadOrientation_ = current;
+        neutralHeadPosition_ = currentPosition;
+        std::cout << "[XRCamera] Head pose neutral captured; "
+                     "camera center is (0, 0, 2) m" << std::endl;
+    }
+
+    // Remove the first valid head pose. Position deltas are expressed in the
+    // OpenXR LOCAL basis and converted to Gazebo FLU; rotations are made
+    // relative to the startup orientation. Both axes remain 1:1 in metres.
+    auto relative = neutralHeadOrientation_->Inverse() * current;
+    relative.Normalize();
+    const auto headTranslation = currentPosition - *neutralHeadPosition_;
+
+    constexpr double halfIPD = 0.032;
+    const gz::math::Vector3d neutralCameraCenter(0, 0, 2.0);
+    const auto cameraCenter = neutralCameraCenter + headTranslation;
+    const auto updateEye = [&](const gz::rendering::CameraPtr &eye,
+                               double localY)
+    {
+        const auto rotatedOffset = relative.RotateVector(
+            gz::math::Vector3d(0, localY, 0));
+        eye->SetLocalPose(gz::math::Pose3d(
+            cameraCenter + rotatedOffset,
+            relative));
+    };
+    updateEye(leftEye_, halfIPD);
+    updateEye(rightEye_, -halfIPD);
+
+    // XRRuntime invokes this callback after xrLocateViews and before copying
+    // the camera textures into the OpenXR swapchains.
+    scene_->PreRender();
+    leftEye_->Render();
+    rightEye_->Render();
+    leftEye_->PostRender();
+    rightEye_->PostRender();
+    scene_->PostRender();
+    lastStereoRender_ = std::chrono::steady_clock::now();
+
+    const uint32_t left = leftEye_->RenderTextureGLId();
+    const uint32_t right = rightEye_->RenderTextureGLId();
+    if (!left || !right || left == right)
+    {
+        textureValidationReady_ = false;
+        std::cerr << "[XRCamera] Invalid tracked stereo textures" << std::endl;
+        return false;
+    }
+    if (left != leftTextureId_ || right != rightTextureId_)
+    {
+        leftTextureId_ = left;
+        rightTextureId_ = right;
+        textureValidationAttempted_ = false;
+        textureValidationReady_ = false;
+        if (!ValidateStereoTextures())
+        {
+            std::cerr << "[XRCamera] Tracked stereo texture validation failed"
+                      << std::endl;
+            return false;
+        }
+    }
+
+    ++stereoFrameCount_;
+    return true;
+}
+
 bool XRCamera::StereoRenderAttempted() const
 {
     return stereoRenderAttempted_;
@@ -280,4 +357,6 @@ void XRCamera::Reset()
     rightTextureId_ = 0;
     lastStereoRender_ = {};
     stereoFrameCount_ = 0;
+    neutralHeadOrientation_.reset();
+    neutralHeadPosition_.reset();
 }

@@ -2,7 +2,11 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
+#include <gz/math/Quaternion.hh>
+#include <gz/math/Vector3.hh>
 #include <gz/rendering/RenderTypes.hh>
+#include <openxr/openxr.h>
 
 class XRCamera
 {
@@ -11,6 +15,7 @@ public:
     bool CreateStereoCameras();
     bool RenderStereoDiagnostic();
     bool UpdateStereoFrame();
+    bool UpdateTrackedPose(const XrPosef &headPose);
     bool ValidateStereoTextures();
     bool TestFramebufferBlit();
     bool StereoRenderAttempted() const;
@@ -34,4 +39,6 @@ private:
     uint32_t rightTextureId_ = 0;
     std::chrono::steady_clock::time_point lastStereoRender_{};
     std::uint64_t stereoFrameCount_ = 0;
+    std::optional<gz::math::Quaterniond> neutralHeadOrientation_;
+    std::optional<gz::math::Vector3d> neutralHeadPosition_;
 };

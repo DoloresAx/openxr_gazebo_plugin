@@ -18,6 +18,12 @@ GazeboOpenXR::GazeboOpenXR()
             calibration_.AddOpenXRPose(headPose);
         }
     );
+    runtime_.SetTrackedPoseObserver(
+        [this](const XrPosef &headPose)
+        {
+            return xrCamera_.UpdateTrackedPose(headPose);
+        }
+    );
 }
 // AKM END
 
@@ -105,6 +111,8 @@ int GazeboOpenXR::calibrationStateNumber() const
 { return calibration_.GetSnapshot().state; }
 int GazeboOpenXR::calibrationSeconds() const
 { return calibration_.GetSnapshot().seconds; }
+int GazeboOpenXR::calibrationDuration() const
+{ return calibration_.GetSnapshot().duration; }
 QString GazeboOpenXR::calibrationReportPath() const
 { return QString::fromStdString(calibration_.GetSnapshot().resultPath); }
 // AKM END
@@ -173,7 +181,8 @@ void GazeboOpenXR::RunStereoDiagnostic(bool requested)
     }
 }
 
-bool GazeboOpenXR::ServiceStereo(bool requested, bool continuous)
+bool GazeboOpenXR::ServiceStereo(bool requested, bool continuous,
+                                 bool renderUntrackedFrame)
 {
     const bool alreadyAttempted = xrCamera_.StereoRenderAttempted();
     RunStereoDiagnostic(requested);
@@ -182,7 +191,8 @@ bool GazeboOpenXR::ServiceStereo(bool requested, bool continuous)
     if (continuous &&
         (cameraCreationFailed_ ||
          (xrCamera_.StereoRenderAttempted() && !texturesReady) ||
-         (alreadyAttempted && texturesReady && !xrCamera_.UpdateStereoFrame())))
+         (renderUntrackedFrame && alreadyAttempted && texturesReady &&
+          !xrCamera_.UpdateStereoFrame())))
     {
         cameraUpdateFailed_ = true;
         continuousTestActive_ = false;
@@ -361,7 +371,8 @@ void GazeboOpenXR::OnRender()
             }
         }
 
-        if (!cameraUpdateFailed_ && !ServiceStereo(diagnosticRequested, true))
+        if (!cameraUpdateFailed_ &&
+            !ServiceStereo(diagnosticRequested, true, false))
         {
             const QString error =
                 "Stereo frame update failed; Stop VR Session to reset";

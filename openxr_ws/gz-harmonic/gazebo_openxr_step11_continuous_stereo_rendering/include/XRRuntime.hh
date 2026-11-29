@@ -47,6 +47,10 @@ public:
     {
         calibrationPoseObserver_ = std::move(cb);
     }
+    void SetTrackedPoseObserver(std::function<bool(const XrPosef&)> cb)
+    {
+        trackedPoseObserver_ = std::move(cb);
+    }
     // AKM END
 
 
@@ -96,6 +100,7 @@ private:
 
     // AKM ADD
     std::function<void(const XrPosef&)> calibrationPoseObserver_;
+    std::function<bool(const XrPosef&)> trackedPoseObserver_;
     // AKM END
 
 };

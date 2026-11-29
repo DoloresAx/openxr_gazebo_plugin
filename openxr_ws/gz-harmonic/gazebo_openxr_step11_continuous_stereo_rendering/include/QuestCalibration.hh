@@ -25,7 +25,7 @@ public:
         int phaseState = 0;  // state within phase: 1..12
         int total = 24;
         int seconds = 0;     // count-UP: 0..30
-        int duration = 30;
+        int duration = 10;
         int samples = 0;
         std::string resultPath;
     };
@@ -33,7 +33,7 @@ public:
     void calibirateQuest();
     void calibirateRollPitchYaw(); // starts only the 12 orientation states
     void calibiratePosition();     // starts only the 12 translation states
-    void ReadyForState();          // UI confirmation: start 30-second hold
+    void ReadyForState();          // UI confirmation: start the current state's hold
     void Cancel();
     void AddOpenXRPose(const XrPosef &pose);
     void Tick();
@@ -49,6 +49,7 @@ private:
         int axis;              // 0=roll/X, 1=pitch/Y, 2=yaw/Z (rotation)
                                // 0=X, 1=Y, 2=Z (translation)
         double target;         // target radians or meters; neutral=0
+        int durationSeconds;
         std::string label;
     };
     struct Accumulator
@@ -66,11 +67,13 @@ private:
     struct Result
     {
         Step step;
+        int stateNumber = 0;
         bool captured = false;
         bool valid = false;
         int samples = 0;
         double stabilityMeters = 0;
         double orientationSpreadRadians = 0;
+        double orientationErrorRadians = 0;
         gz::math::Pose3d pose;
         gz::math::Vector3d observed{0,0,0};
     };
@@ -78,15 +81,16 @@ private:
     mutable std::mutex mutex_;
     std::vector<Step> steps_;
     std::vector<Result> results_;
+    std::vector<Result> rejectedAttempts_;
     Mode mode_ = Mode::All;
     Stage stage_ = Stage::Idle;
+    bool validationCompleted_ = false;
     std::size_t index_ = 0;
     Clock::time_point began_{};
     Accumulator accumulator_;
     std::string instruction_ = "Press Auto Calibration to start";
     std::string resultPath_;
     int seconds_ = 0;
-    static constexpr int kSeconds = 30;
     static constexpr int kMinSamples = 30;
 
     void StartLocked(Mode mode);

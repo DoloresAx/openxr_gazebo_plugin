@@ -158,7 +158,7 @@ Do **not** access QML objects in this observer: it runs on the rendering thread.
 
 Add the contents of `qml/AutoCalibrationPanel.qml.txt` DIRECTLY under the **STOP CONTINUOUS TEST** button, inside its existing ColumnLayout / layout container. The snippet assumes that QML calls its plugin object `GazeboOpenXR`; replace this object name with the exact object used in your existing button bindings. Do not add an extra top-level QML root. Text shown in QML and terminal is English for reliable code examples; replace `Step::label` strings with Burmese text if preferred.
 
-State instructions are emitted *before* the state begins. The user moves to the requested pose, presses READY, then the 0-to-30 second counter begins. The engine automatically finishes the state at 30 seconds, emits the next instruction in terminal and QML, and waits for another READY. Without READY, no time is counted. This prevents contaminating the sample window with walking/turning.
+State တစ်ခုစီအတွက် instruction ကို မစခင်ပြသည်။ အသုံးပြုသူက ကိုယ်ဟန်နေရာရောက်မှ READY နှိပ်ပြီး အဲဒီ state အတွက် count-up စသည်။ လက်ရှိသတ်မှတ်ချက်မှာ rotation အားလုံး 10 sec၊ position state အများစု 10 sec၊ neutral return state သုံးခု 5 sec ဖြစ်သည်။ အချိန်ပြည့်လျှင် နောက် state ကို terminal နှင့် QML တွင် ပြပြီး READY ကိုစောင့်သည်။ READY မနှိပ်မချင်း hold အချိန်မတွက်ပါ။
 
 ## 7. CMakeLists.txt
 
@@ -205,14 +205,16 @@ cmake --build build -j8
 
 ## 9. Output storage
 
-`$XDG_CONFIG_HOME/gazebo_openxr/quest_calibration.json` or, by default, `~/.config/gazebo_openxr/quest_calibration.json`.
+အောင်မြင်သော report ကို `$XDG_CONFIG_HOME/gazebo_openxr/quest_calibration.json`၊ variable မသတ်မှတ်ထားလျှင် `~/.config/gazebo_openxr/quest_calibration.json` တွင်သိမ်းသည်။ လက်ရှိ run ၏ partial report ကို calibration စချိန်မှစ၍ state တစ်ခုပြီးတိုင်း `quest_calibration_last_attempt.json` သို့ ပြန်ရေးသိမ်းသည်။ Reject ဖြစ်သော hold များ၏ sample count နှင့် stability ကိုလည်း ထိုဖိုင်တွင် ထည့်သည်။ Run ကို cancel လုပ်ခြင်း သို့မဟုတ် application ပိတ်ခြင်းဖြစ်ပါက ပြီးပြီးသား state data ကျန်မည်။ `XDG_CONFIG_HOME` မသတ်မှတ်ထားသည့် shell တွင် `$XDG_CONFIG_HOME/...` ကို တိုက်ရိုက်ရိုက်ပါက `/gazebo_openxr/...` ဖြစ်နိုင်သည်။ အဲဒီအခါ `~/.config/gazebo_openxr/quest_calibration_last_attempt.json` ကိုစစ်ပါ၊ သို့မဟုတ် QML/terminal ပြသော `resultPath` ကိုသုံးပါ။
 
-A previous successful JSON is backed up as `quest_calibration.json.bak` before replacement; failed runs go into `quest_calibration_last_attempt.json`, leaving the successful file intact. Stores 24 mean tracking poses (FLU), measured axis deltas, sample counts, stability, validity, LOCAL tracking-space label, timestamp, and pass/fail. No raw sensor history or user ID is saved. A failed report is also persisted for debugging in `quest_calibration_last_attempt.json` and is marked `passed:false`. Nothing is automatically applied to the Gazebo camera; further transform estimation and verification are required.
+အရင် successful JSON ကို အစားထိုးမီ `quest_calibration.json.bak` အဖြစ် backup လုပ်သည်။ Report တွင် FLU mean tracking pose, axis delta, sample count, stability, LOCAL tracking-space, timestamp နှင့် validation state ပါသည်။ Raw sensor history နှင့် user ID မသိမ်းပါ။ အချက်အလက်များကို Gazebo camera တွင် အလိုအလျောက် မသုံးပါ။
+
+VR session အတွင်း tracking valid ဖြစ်သည့် frame တစ်ခုစီတွင် Quest head pose ကို Gazebo FLU သို့ပြောင်းပြီး stereo camera ကို OpenXR swapchain copy မတိုင်မီ update/render လုပ်သည်။ ပထမ valid pose ကို neutral အဖြစ်ယူသည်။ Headset position delta ကို metre အချိုး 1:1 ဖြင့် camera center `(0, 0, 2)` m ထဲ ပေါင်းထည့်ပြီး rotation ကို neutral orientation မှတွက်သည်။ Eye offset များသည် ±0.032 m ဖြစ်ပြီး relative head rotation နှင့်အတူ လိုက်ရွေ့သည်။ Calibration JSON သည် validation/report အတွက်ဖြစ်ပြီး runtime neutral pose အဖြစ် မဖတ်ပါ။
 
 ## 10. Safety and accuracy
 
-- 24 holds x 30 seconds = **12 minutes**, excluding travel / repositioning time.
-- ±90-degree head pitch/roll and ±1m vertical movement can be physically impractical or risky. Do not force these poses, especially while standing and wearing the headset. If unsafe, cancel and revise the desired target amplitudes or use controllers/room-scale references instead.
-- Exact 90 degrees and 1m are requested targets; test acceptance currently requires at least 65% of the target magnitude and 1.2x dominance along the expected axis, as well as stable holds and neutral returns. Tune tolerances only after real-world validation; passing does not mean a full arbitrary coordinate transform has been learned.
-- Headset tracking `LOCAL` origin can be reset/recentered; calibration must restart after reset.
-- Rotation and position stages are collected, validated and stored. The program deliberately does NOT auto-correct invalid handedness or change camera matrices. This is a **calibration capture + quality check** stage, not a fully solved 6DoF alignment estimator.
+- လက်ရှိ hold စုစုပေါင်းသည် **3 မိနစ် 45 စက္ကန့်** ဖြစ်ပြီး state ကြားရွှေ့ချိန် မပါသေးပါ။
+- ±90-degree head pitch/roll နှင့် ±0.2m movement ကို မလုံခြုံပါက အတင်းမလုပ်ပါနှင့်။ အထူးသဖြင့် headset တပ်လျက်ရပ်နေစဉ် မလုပ်နိုင်ပါက cancel လုပ်ပါ။
+- Rotation target သည် 90 degree ဖြစ်ပြီး Euler component များကို တိုက်ရိုက်မယှဉ်ဘဲ quaternion angular error ကိုစစ်သည်။ Position target သည် 0.2m ဖြစ်ပြီး target ၏ အနည်းဆုံး 65% နှင့် မျှော်မှန်း axis ၏ 1.2x dominance ကိုစစ်သည်။ Rotation-neutral တွင် orientation ကိုသာ၊ position-neutral တွင် position နှင့် orientation နှစ်ခုလုံးကိုစစ်သည်။ အောင်မြင်ခြင်းသည် arbitrary coordinate transform အပြည့်အဝရပြီဟု မဆိုလိုပါ။
+- Headset tracking `LOCAL` origin ကို recenter လုပ်ပါက VR session ကို restart လုပ်ပြီး rotation-neutral pose အသစ်ဖမ်းပါ။
+- Runtime က rotation နှင့် headset position delta နှစ်ခုလုံးကို neutral pose အပေါ်မူတည်ပြီး လိုက်သည်။ Tracking `LOCAL` ကို recenter လုပ်ပါက session ကို restart လုပ်ရန်လိုသည်။ Calibration pass ဖြစ်ခြင်းသည် Gazebo scene တစ်ခုလုံးနှင့် OpenXR `LOCAL` world ကြား global origin alignment ကို အလိုအလျောက် မသတ်မှတ်ပါ။
