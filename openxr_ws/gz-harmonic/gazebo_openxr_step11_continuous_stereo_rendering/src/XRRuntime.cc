@@ -650,6 +650,20 @@ XRRuntime::ViewLocationResult XRRuntime::LocateStereoViews(
     }
 
     // AKM ADD
+    if (calibrationPoseObserver_)
+    {
+        // Stereo eye midpoint gives approximate HMD center position.
+        // Use left eye orientation; typically the two view orientations coincide.
+        XrPosef head = views[0].pose;
+        head.position.x = 0.5f * (views[0].pose.position.x + views[1].pose.position.x);
+        head.position.y = 0.5f * (views[0].pose.position.y + views[1].pose.position.y);
+        head.position.z = 0.5f * (views[0].pose.position.z + views[1].pose.position.z);
+        calibrationPoseObserver_(head);
+    }
+    // AKM END
+
+
+    // AKM ADD
     // STEP 32B: The existing non-invasive pose conversion diagnostic.
     // STEP 32C: Feed validated converted poses to Gazebo cameras only after
     // RenderFrame has been split into prepare/render/submit phases.
@@ -673,7 +687,7 @@ XRRuntime::ViewLocationResult XRRuntime::LocateStereoViews(
             constexpr double radToDeg =
                 180.0 / 3.14159265358979323846;
             
-            std::cout << " ========================= RPY =========================" <<std:endl;
+            std::cout << " ========================= RPY =========================" << std::endl;
             std::cout
                 << "[XRTracking] Eye " << eye
                 << "  | Roll: "  << rpy.X() * radToDeg
@@ -683,13 +697,13 @@ XRRuntime::ViewLocationResult XRRuntime::LocateStereoViews(
                 << std::endl;
             // AKM END
 
-            std::cout << " ========================= Position ====================" <<std:endl;
+            std::cout << " ========================= Position ====================" << std::endl;
             std::cout
                 << "[XRTracking] Eye " << eye
                 << " | Gazebo Position: "
                 << p.X() << ", "
                 << p.Y() << ", "
-                << p.Z()
+                << p.Z() << std::endl;
          
             // std::cout
             //     << "[XRTracking] Eye " << eye

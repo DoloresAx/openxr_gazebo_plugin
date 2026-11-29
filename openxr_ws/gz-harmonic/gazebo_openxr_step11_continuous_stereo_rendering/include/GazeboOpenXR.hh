@@ -3,6 +3,9 @@
 #include <QString>
 #include <QEvent>
 #include <atomic>
+// AKM ADD
+#include "QuestCalibration.hh"
+// AKM END
 
 #include <gz/gui/Plugin.hh>
 
@@ -33,6 +36,20 @@ public:
     Q_INVOKABLE void TestStereoRendering();
     Q_INVOKABLE void StartContinuousTest();
     Q_INVOKABLE void StopContinuousTest();
+
+    // AKM ADD
+    Q_INVOKABLE void calibirateQuest();
+    Q_INVOKABLE void calibrationReady();
+    Q_INVOKABLE void calibrationCancel();
+    Q_INVOKABLE void calibrationUiTick();
+    Q_INVOKABLE QString calibrationInstruction() const;
+    Q_INVOKABLE QString calibrationStatus() const;
+    Q_INVOKABLE QString calibrationPhase() const;
+    Q_INVOKABLE int calibrationStateNumber() const;
+    Q_INVOKABLE int calibrationSeconds() const;
+    Q_INVOKABLE QString calibrationReportPath() const;
+    // AKM END
+
 
 signals:
     void StatusChanged();
@@ -68,4 +85,9 @@ private:
     void OnRender();
     void RunStereoDiagnostic(bool requested);
     bool ServiceStereo(bool requested, bool continuous);
+
+    // AKM ADD
+    QuestCalibration calibration_;
+    // AKM END
+
 };

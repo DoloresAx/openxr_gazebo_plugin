@@ -9,7 +9,17 @@
 #include <gz/gui/MainWindow.hh>
 #include <gz/plugin/Register.hh>
 
-GazeboOpenXR::GazeboOpenXR() = default;
+// AKM ADD
+GazeboOpenXR::GazeboOpenXR()
+{
+    runtime_.SetCalibrationPoseObserver(
+        [this](const XrPosef &headPose)
+        {
+            calibration_.AddOpenXRPose(headPose);
+        }
+    );
+}
+// AKM END
 
 GazeboOpenXR::~GazeboOpenXR() = default;
 
@@ -71,6 +81,34 @@ void GazeboOpenXR::StartVR()
     SetStatus("Requesting OpenXR session...");
     startRequested_.store(true);
 }
+
+// AKM ADD
+void GazeboOpenXR::calibirateQuest()
+{
+    // Start only if the VR session is alive and tracking is available.
+    if (!runtime_.IsSessionRunning()) {
+        PostStatus("Please start VR Session before calibration");
+        return;
+    }
+    calibration_.calibirateQuest();
+}
+void GazeboOpenXR::calibrationReady() { calibration_.ReadyForState(); }
+void GazeboOpenXR::calibrationCancel() { calibration_.Cancel(); }
+void GazeboOpenXR::calibrationUiTick() { calibration_.Tick(); }
+QString GazeboOpenXR::calibrationInstruction() const
+{ return QString::fromStdString(calibration_.GetSnapshot().instruction); }
+QString GazeboOpenXR::calibrationStatus() const
+{ return QString::fromStdString(calibration_.GetSnapshot().status); }
+QString GazeboOpenXR::calibrationPhase() const
+{ return QString::fromStdString(calibration_.GetSnapshot().phase); }
+int GazeboOpenXR::calibrationStateNumber() const
+{ return calibration_.GetSnapshot().state; }
+int GazeboOpenXR::calibrationSeconds() const
+{ return calibration_.GetSnapshot().seconds; }
+QString GazeboOpenXR::calibrationReportPath() const
+{ return QString::fromStdString(calibration_.GetSnapshot().resultPath); }
+// AKM END
+
 
 void GazeboOpenXR::StopVR()
 {

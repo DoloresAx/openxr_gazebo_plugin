@@ -38,6 +38,7 @@ add_library(GazeboOpenXR SHARED
     src/XRCamera.cc
     src/TextureValidation.cc
     src/TextureBlit.cc
+    src/QuestCalibration.cc
     ${MOC_SOURCES}
     ${QRC_SOURCES}
 )
@@ -68,6 +69,8 @@ target_link_options(GazeboOpenXR PRIVATE
 
 set_target_properties(GazeboOpenXR PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
 )
 
 add_executable(TextureRenderingDiagnostic

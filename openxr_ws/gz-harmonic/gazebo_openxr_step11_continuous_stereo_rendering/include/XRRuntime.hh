@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <functional>
+#include <utility>
 
 #include <openxr/openxr.h>
 
@@ -39,6 +41,14 @@ public:
     XrSpace GetLocalSpace() const;
 
     std::string GetStatus() const;
+
+    // AKM ADD
+    void SetCalibrationPoseObserver(std::function<void(const XrPosef&)> cb)
+    {
+        calibrationPoseObserver_ = std::move(cb);
+    }
+    // AKM END
+
 
 private:
     struct EyeSwapchain
@@ -83,4 +93,9 @@ private:
     bool ProcessSwapchainImages(const uint32_t *sourceTextures);
     void DestroyColorSwapchains();
     void DestroySession();
+
+    // AKM ADD
+    std::function<void(const XrPosef&)> calibrationPoseObserver_;
+    // AKM END
+
 };
