@@ -4,6 +4,7 @@
 #include <GL/gl.h>
 #include <GL/glx.h>
 #include <X11/Xlib.h>
+#include "XRPoseConverter.hh"
 
 #define XR_USE_PLATFORM_XLIB
 #define XR_USE_GRAPHICS_API_OPENGL
@@ -456,6 +457,10 @@ bool XRRuntime::RenderFrame(uint32_t leftTexture, uint32_t rightTexture)
         return false;
     }
 
+    // AKM ADD
+    // STEP 32C / PHASE A: Frame timing. In the future split this section
+    // into a PrepareFrame() method, then update Gazebo camera poses before
+    // rendering. Do NOT add a second xrWaitFrame/xrBeginFrame call.
     XrFrameWaitInfo waitInfo{XR_TYPE_FRAME_WAIT_INFO};
     XrFrameState frameState{XR_TYPE_FRAME_STATE};
     XrResult result = xrWaitFrame(session_, &waitInfo, &frameState);
@@ -475,6 +480,12 @@ bool XRRuntime::RenderFrame(uint32_t leftTexture, uint32_t rightTexture)
         return false;
     }
 
+    // AKM END
+
+    // AKM ADD
+    // STEP 32C / PHASE B: Locate eye poses BEFORE Gazebo camera rendering
+    // when doing the two-phase refactor. For now this stays unchanged and
+    // the poses are used for projection only.
     XrView views[2]{{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
     XrCompositionLayerProjectionView projectionViews[2]{
         {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},
@@ -504,6 +515,10 @@ bool XRRuntime::RenderFrame(uint32_t leftTexture, uint32_t rightTexture)
         else
         {
             trackingUnavailable_ = false;
+            // AKM END
+            // AKM ADD
+            // STEP 32C / PHASE C: After applying converted eye poses and
+            // rendering updated Gazebo cameras, copy those new textures here.
             frameSucceeded = CopyStereoFrame(leftTexture, rightTexture);
             if (frameSucceeded)
             {
@@ -547,6 +562,11 @@ bool XRRuntime::RenderFrame(uint32_t leftTexture, uint32_t rightTexture)
         waitingForCameraReported_ = true;
     }
 
+    // AKM END
+
+    // AKM ADD
+    // STEP 32C / PHASE D: Frame submission remains after the camera render
+    // and swapchain copy. Ensure exactly one xrEndFrame per begun frame.
     XrFrameEndInfo endInfo{XR_TYPE_FRAME_END_INFO};
     endInfo.displayTime = frameState.predictedDisplayTime;
     endInfo.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
@@ -568,6 +588,8 @@ bool XRRuntime::RenderFrame(uint32_t leftTexture, uint32_t rightTexture)
             std::to_string(static_cast<int>(result));
         return false;
     }
+
+    // AKM END
 
     if (layerCount && !projectionLayerSubmitted_)
     {
@@ -602,7 +624,9 @@ XRRuntime::ViewLocationResult XRRuntime::LocateStereoViews(
     info.space = localSpace_;
     XrViewState state{XR_TYPE_VIEW_STATE};
     uint32_t count = 0;
+
     const XrResult result = xrLocateViews(session_, &info, &state, 2, &count, views);
+
     if (XR_FAILED(result))
     {
         status_ = "xrLocateViews failed: " +
@@ -614,12 +638,77 @@ XRRuntime::ViewLocationResult XRRuntime::LocateStereoViews(
         status_ = "Unexpected OpenXR view count: " + std::to_string(count);
         return ViewLocationResult::Error;
     }
+
+
+
     constexpr XrViewStateFlags required = XR_VIEW_STATE_POSITION_VALID_BIT |
         XR_VIEW_STATE_ORIENTATION_VALID_BIT;
+
     if ((state.viewStateFlags & required) != required)
     {
         return ViewLocationResult::TrackingUnavailable;
     }
+
+    // AKM ADD
+    // STEP 32B: The existing non-invasive pose conversion diagnostic.
+    // STEP 32C: Feed validated converted poses to Gazebo cameras only after
+    // RenderFrame has been split into prepare/render/submit phases.
+    // STEP 32: Convert OpenXR poses to Gazebo poses
+    // Diagnostic only. Do not move Gazebo cameras yet.
+    if (frameCount_ % 120 == 0)
+    {
+        for (int eye = 0; eye < 2; ++eye)
+        {
+            const XrPosef &xrPose = views[eye].pose;
+
+            const gz::math::Pose3d gazeboPose =
+                XRPoseConverter::Convert(xrPose);
+
+            const auto &p = gazeboPose.Pos();
+            const auto &q = gazeboPose.Rot();
+
+            // AKM ADD
+            const auto rpy = gazeboPose.Rot().Euler();
+
+            constexpr double radToDeg =
+                180.0 / 3.14159265358979323846;
+            
+            std::cout << " ========================= RPY =========================" <<std:endl;
+            std::cout
+                << "[XRTracking] Eye " << eye
+                << "  | Roll: "  << rpy.X() * radToDeg
+                << "° | Pitch: " << rpy.Y() * radToDeg
+                << "° | Yaw: "   << rpy.Z() * radToDeg
+                << "°"
+                << std::endl;
+            // AKM END
+
+            std::cout << " ========================= Position ====================" <<std:endl;
+            std::cout
+                << "[XRTracking] Eye " << eye
+                << " | Gazebo Position: "
+                << p.X() << ", "
+                << p.Y() << ", "
+                << p.Z()
+         
+            // std::cout
+            //     << "[XRTracking] Eye " << eye
+            //     << " | Gazebo Position: "
+            //     << p.X() << ", "
+            //     << p.Y() << ", "
+            //     << p.Z()
+            //     << " | Quaternion (wxyz): "
+            //     << q.W() << ", "
+            //     << q.X() << ", "
+            //     << q.Y() << ", "
+            //     << q.Z()
+            //     << std::endl;
+        }
+    }
+
+    // AKM END
+
+
     if ((frameCount_ + 1) % 120 == 0)
     {
         for (std::size_t eye = 0; eye < 2; ++eye)

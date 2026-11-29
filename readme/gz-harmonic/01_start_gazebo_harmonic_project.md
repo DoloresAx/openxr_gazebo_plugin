@@ -111,14 +111,14 @@ cd gazebo_openxr_step1
 
 ```bash
 cd openxr_ws/gz-harmonic/gazebo_openxr_step1
-cmake -S . -B build-panel -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 ```
 
 ```bash
-cmake --build build-panel -j8
+cmake --build build -j8
 ```
 
-ဤ workspace ရှိ `build` cache သည် project path အဟောင်းကို ညွှန်းနေသောကြောင့် `build-panel` ကို အသုံးပြုထားသည်။
+ဤ workspace ရှိ `build` cache သည် project path အဟောင်းကို ညွှန်းနေသောကြောင့် `build` ကို အသုံးပြုထားသည်။
 
 ## $\color{red}{\text{Q1. VR headset မပါဘဲ project ကို run လို့ရသလား}}$
 
@@ -132,7 +132,7 @@ cmake --build build-panel -j8
 
 ```bash
 # GUI
-export GZ_GUI_PLUGIN_PATH="$PWD/build-panel"
+export GZ_GUI_PLUGIN_PATH="$PWD/build"
 gz sim --force-version 8 -v 4 shapes.sdf
 ```
 

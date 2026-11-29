@@ -65,21 +65,19 @@ adb shell am start \
   -a android.intent.action.VIEW \
   -d "wivrn+tcp://localhost" \
   org.meumeu.wivrn
-  
-ls -l ~/.config/openxr/1/
 
-cat ~/.config/openxr/1/active_runtime.json
+mkdir -p "$HOME/.config/openxr/1"
+
+WIVRN_APP_DIR="$(dirname "$(flatpak info --show-location io.github.wivrn.wivrn)")/active/files"
+
+ln -sfn \
+  "$WIVRN_APP_DIR/share/openxr/1/openxr_wivrn.json" \
+  "$HOME/.config/openxr/1/active_runtime.json"
+
+ls -l "$HOME/.config/openxr/1/active_runtime.json"
 ```
-```json
-{
-    "file_format_version": "1.0.0",
-    "runtime": {
-        "name": "WiVRn",
-        "library_path": "../../../lib/wivrn/libopenxr_wivrn.so",
-        "MND_libmonado_path": "../../../lib/wivrn/libmonado_wivrn.so"
-    }
-}
-```
+
+WiVRn Flatpak ၏ manifest ကို ကူးမယူဘဲ symlink ပြုလုပ်ရခြင်းမှာ manifest ရှိ `library_path` သည် manifest နှင့် အတူရှိသော Flatpak file tree ကို အခြေခံသောကြောင့်ဖြစ်သည်။ စာရင်းမှ `active` directory သည် Flatpak update ဖြစ်သည့်အခါ version အသစ်ဆီသို့ ပြန်ညွှန်းပေးသည်။ Headset နှင့် PC server ကြား WiVRn version မတူညီသည့် (`26.9` နှင့် `26.11`) ပြဿနာ ဖြေရှင်းနည်းနှင့် source build လိုအပ်ချက်များကို [wivrn_server_upgrade.md](../../wivrn/docs/wivrn_server_upgrade.md) တွင် ကြည့်ပါ။
 
 ```bash
 export XR_RUNTIME_JSON="$HOME/.config/openxr/1/active_runtime.json"
@@ -88,13 +86,14 @@ echo "$XR_RUNTIME_JSON"
 
 export XR_LOADER_DEBUG=all
 
-export XR_RUNTIME_JSON="$(readlink -f "$HOME/.config/openxr/1/active_runtime.json")"
+export XR_RUNTIME_JSON="$(readlink -f "$XR_RUNTIME_JSON")"
 
 echo "$XR_RUNTIME_JSON"
 
 XR_LIB="$(dirname "$XR_RUNTIME_JSON")/../../../lib/wivrn/libopenxr_wivrn.so"
 
 realpath "$XR_LIB"
+test -f "$XR_LIB"
 ldd "$XR_LIB"
 ```
 

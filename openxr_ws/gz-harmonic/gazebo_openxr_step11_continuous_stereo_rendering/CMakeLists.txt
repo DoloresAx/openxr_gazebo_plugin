@@ -22,6 +22,7 @@ find_package(gz-plugin2 REQUIRED COMPONENTS register)
 find_package(OpenXR REQUIRED)
 find_package(OpenGL REQUIRED)
 find_package(X11 REQUIRED)
+find_package(gz-math7 REQUIRED)
 
 qt5_wrap_cpp(MOC_SOURCES
     include/GazeboOpenXR.hh
@@ -58,6 +59,7 @@ target_link_libraries(GazeboOpenXR PRIVATE
     Qt5::Qml
     Qt5::Quick
     Qt5::QuickControls2
+    gz-math7::gz-math7
 )
 
 target_link_options(GazeboOpenXR PRIVATE
@@ -98,6 +100,7 @@ if(BUILD_TESTING)
         OpenGL::GL
         OpenGL::GLX
         X11::X11
+        gz-math7::gz-math7
     )
     add_test(NAME XRRuntimeSwapchainTest COMMAND XRRuntimeSwapchainTest)
 

@@ -141,9 +141,20 @@ bool texture_blit::BlitTexture(uint32_t source, uint32_t destination)
     {
         glDisable(GL_SCISSOR_TEST);
         glDisable(GL_FRAMEBUFFER_SRGB);
-        glBlitFramebuffer(0, 0, widths[0], heights[0],
-                          0, 0, widths[1], heights[1],
-                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+
+        // glBlitFramebuffer(0, 0, widths[0], heights[0],
+        //                   0, 0, widths[1], heights[1],
+        //                   GL_COLOR_BUFFER_BIT, GL_LINEAR);
+
+        // Vertical Flip: Gazebo Texture -> OpenXR Texture
+            glBlitFramebuffer(
+                0, 0, widths[0], heights[0],
+                0, heights[1], widths[1], 0,
+                GL_COLOR_BUFFER_BIT,
+                GL_LINEAR
+            );
+
+
         if (!CheckGlError("blitting framebuffer"))
         {
             success = false;
