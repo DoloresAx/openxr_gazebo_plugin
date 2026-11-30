@@ -15,3 +15,4 @@
 - [./readme/gz-harmonic/09_OGRE2_RenderCopytoOpenXR.md](./readme/gz-harmonic/09_OGRE2_RenderCopytoOpenXR.md) — Step 9 stereo swapchain copy နှင့် အသုံးပြုပုံ။
 - [./readme/gz-harmonic/10_OpenXR_Stereo_Projection_Layer_Submission.md](./readme/gz-harmonic/10_OpenXR_Stereo_Projection_Layer_Submission.md) — Step 10 stereo projection submission နှင့် အသုံးပြုပုံ။
 - [./readme/gz-harmonic/11_ContinuousStereoRendering.md](./readme/gz-harmonic/11_ContinuousStereoRendering.md) — Step 11 stereo frame update နှင့် အသုံးပြုပုံ။
+- [./readme/gz-harmonic/12_XRPoseConverter.md](./readme/gz-harmonic/12_XRPoseConverter.md) — Quest OpenXR pose ကို Gazebo FLU actor head နှင့် stereo eye cameras သို့ ချိတ်ဆက်ခြင်းအဆင့်များ။
