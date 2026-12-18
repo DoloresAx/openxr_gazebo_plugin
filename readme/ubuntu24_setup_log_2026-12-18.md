@@ -140,23 +140,166 @@ cmake --build openxr_ws/VRRobotics/build -j"$(nproc)"
   `[Requirements] OK openxr.loader_min_version: want >= 1.0, have 1.0.34`။
   ကျန်သော requirement FAIL နှစ်ခု = `openxr.runtime` (wivrn မရှိသေး) နှင့် `gpu.vendor` (nvidia driver မတပ်ရသေး)။
 
-## $\color{red}{\text{Phase 7 — OpenXR Runtime and WiVRn (Pending)}}$
+## $\color{red}{\text{Phase 7 — OpenXR Runtime and WiVRn (Verified)}}$
 
-စစ်ဆေးပြီးသော အခြေအနေ:
-- `flatpak` မတပ်ရသေး (candidate `1.14.6-1ubuntu0.1`)။ apt ထဲတွင် wivrn package မရှိ။ Flathub ရရှိသည်။
-- GPU driver: `nouveau` သာ load; `ubuntu-drivers devices` တွင် `nvidia-driver-470` recommended
-  (non-free), `nvidia-driver-580` လည်း ရနိုင်သည် (old machine doctor ၏ flatpak GL runtime
-  `nvidia-580-196-11` နှင့် ကိုက်ရန် 580 ကို ရွေးသင့်)။
-- `adb` မတပ်ရသေး။ `vulkan-tools` မရှိ။
-- Active OpenXR runtime မရှိ။
+### $\color{cyan}{\text{၁။ NVIDIA driver 580 (Verified)}}$
 
-လုပ်ရန်လိုသေးသော အဆင့်များ (အစီအစဉ်):
-1. NVIDIA proprietary driver install + reboot (`nvidia-smi` စစ်)
-2. `flatpak` install + Flathub add + `io.github.wivrn.wivrn` install
-3. `active_runtime.json` symlink (README `readme/gz-harmonic/00_openxr_setup.md`)
-4. `flatpak install flathub org.freedesktop.Platform.GL.nvidia-...` (driver version နှင့်ကိုက်)
-5. `tools/doctor.sh` အားလုံး OK
-6. Quest ချိတ်၊ WiVRn session စတင်၊ `gz sim` run ၍ frame loop/swapchain/controller စမ်း
+```bash
+# CLI
+sudo apt-get install -y nvidia-driver-580
+sudo reboot
+```
 
-Unresolved: လက်ရှိ hardware (GTX 1050 Ti Mobile) ပေါ် NVIDIA 580 driver + Wayland + WiVRn
-ဖြင့် ရလဒ် ဘယ်လိုဖြစ်မလဲ မစမ်းရသေး။ Secure Boot/MOK, reboot လိုအပ်နိုင်သည်။
+- `nvidia-smi` → `NVIDIA-SMI 580.196.07`, `GeForce GTX 1050 Ti`, 4096 MiB
+- `/proc/driver/nvidia/version` → `Kernel Module  580.196.07` (GCC 13.3.0)
+- Secure Boot disabled ဖြစ်သဖြင့် MOK signing မလို
+- `tools/doctor.sh` ပြန်စစ်: NVIDIA driver, OpenXR loader, gz ၅ ခု, Qt5, yaml-cpp, cmake အားလုံး OK;
+  ကျန်သည်မှာ `active OpenXR runtime` တစ်ခုသာ (FAIL)
+
+### $\color{cyan}{\text{၂။ Flatpak + WiVRn (Verified)}}$
+
+```bash
+# CLI
+sudo apt-get install -y flatpak adb
+flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y flathub io.github.wivrn.wivrn
+flatpak install --user -y flathub org.freedesktop.Platform.GL.nvidia-580-196-07
+```
+
+ရလဒ်:
+- Flatpak 1.14.6, `adb` installed, `avahi-daemon` active
+- `io.github.wivrn.wivrn` **26.11** (user installation, Flathub)
+- `org.freedesktop.Platform.GL.nvidia-580-196-07` installed (driver 580.196.07 နှင့် ကိုက်)
+- `openxr_runtime_list --list` မှာ `nvidia-580-196-07` ပါကြောင်း Flathub remote-ls ဖြင့် စစ်ပြီး
+
+### $\color{cyan}{\text{၃။ Active OpenXR runtime (Verified)}}$
+
+`flatpak info --show-location` သည် `<commit>` dir ကို ပြန်ပေးသဖြင့် ဟောင်း bash_vr ရဲ့
+`$(dirname location)/active/files/...` သည် တကယ်မရှိသော path ဖြစ်သည် (ဒီ flatpak layout တွင်)။
+ထို့ကြောင့် update-stable ဖြစ်သော `.../x86_64/stable/active/files/...` ကို သုံးသည်:
+
+```bash
+# CLI
+WIVRN_APP_DIR="$HOME/.local/share/flatpak/app/io.github.wivrn.wivrn/x86_64/stable/active/files"
+MANIFEST="$WIVRN_APP_DIR/share/openxr/1/openxr_wivrn.json"
+mkdir -p "$HOME/.config/openxr/1"
+ln -sfn "$MANIFEST" "$HOME/.config/openxr/1/active_runtime.json"
+```
+
+- `~/.config/openxr/1/active_runtime.json` → symlink (manifest တွေ့၊ `lib/wivrn/libopenxr_wivrn.so` ရှိ)
+- `tools/doctor.sh` → **All required checks passed** (wivrn-server WARN သာ — dashboard မဖွင့်ရသေး)
+- `openxr_runtime_list` → `comp_ipc` socket မရှိ error = server မဖွင့်သေးသဖြင့် မျှော်လင့်အတိုင်း
+
+### $\color{cyan}{\text{၄။ WiVRn dashboard + Quest (Verified)}}$
+
+```bash
+# GUI
+flatpak override --user --unset-env=LD_PRELOAD io.github.wivrn.wivrn
+nohup flatpak run --unset-env=LD_PRELOAD io.github.wivrn.wivrn >/tmp/wivrn-dashboard.log 2>&1 &
+sleep 5
+pgrep -af wivrn
+```
+
+- Dashboard ပွင့်ပြီး `/app/bin/wivrn-server` run နေသည်; `nvidia-smi` တွင်
+  `wivrn-server` ကို NVIDIA GPU (144 MiB) ပေါ်တွင် တွေ့သည်
+- Quest 3S (`3487C10J610BTW`) ကို WiVRn app ဖြင့် ချိတ်ထားသည်
+
+### $\color{cyan}{\text{၅။ Quest USB ချိတ်ဆက်ခြင်း (Verified)}}$
+
+- `lsusb` → `ID 2833:5013 Oculus VR, Inc. Quest 3S` (vendor ID `2833`)
+- `/etc/udev/rules.d/51-android.rules` → `2833` rule ရှိ (line ထပ်နေပြီး `2833:5013` rule တစ်ခု ပါဝင်သည် —
+  ၎င်းသည် ဘာနှင့်မှ မကိုက်ဘဲ အန္တရာယ်မရှိ၊ သို့သော် မလိုအပ်ပါ)
+- `adb devices -l` → `3487C10J610BTW device ... model:Quest_3S` (authorized)
+- အသေးစိတ် instruction ကို `openxr_ws/VRRobotics/README.md` ၏ ပထမဆုံးအပိုင်း
+  "၁။ Quest USB ချိတ်ဆက်ခြင်း (ပထမဆုံးအဆင့်)" မှာ ထည့်ထားသည်။
+
+### $\color{cyan}{\text{၆။ VR session crash — Intel GL vs NVIDIA runtime (Root Cause, Verified)}}$
+
+- Host session (reboot ပြီးနောက်): X11 `DISPLAY=:1`, `XAUTHORITY=/run/user/1000/gdm/Xauthority`
+  (`XDG_SESSION_TYPE=x11`; Phase 1 က Wayland `:0` ဖြစ်ခဲ့သည် — driver မတပ်မီ)
+- လက္ခဏာ: `[GazeboOpenXR] OpenXR Session Created` အထိ အောင်မြင်ပြီး
+  `XRRuntime::CreateSwapchains` ခေါ်ချိန် `xrCreateSwapchain` အတွင်း segfault ဖြစ်သည်။
+  Crash stack: `XRSwapchain::Create` → `libopenxr_wivrn.so` (frames 8–5) → `libgallium` (frames 0–4)။
+  ထို run ၏ log တွင် `OpenGL Vendor: Intel`, `OpenGL Renderer: Mesa Intel(R) UHD Graphics 630`.
+- စစ်ဆေးချက် ၁ — WiVRn server ၏ GPU:
+  ```bash
+  # CLI
+  nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv
+  # → 39215, /app/bin/wivrn-server, 144 MiB
+  nvidia-smi --query-gpu=name,driver_version --format=csv
+  # → NVIDIA GeForce GTX 1050 Ti, 580.196.07
+  ```
+- စစ်ဆေးချက် ၂ — host တွင် `glxinfo` မရှိသဖြင့် `/tmp/glxprobe.c`, `/tmp/glxext.c` ကို
+  `gcc -lGL -lX11` ဖြင့် compile ပြီး စစ်သည်:
+  - default (`DISPLAY=:1`) → `Vendor: Intel`, `Renderer: Mesa Intel(R) UHD Graphics 630`
+  - `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia` →
+    `Vendor: NVIDIA Corporation`, `Renderer: NVIDIA GeForce GTX 1050 Ti/PCIe/SSE2`,
+    `4.6.0 NVIDIA 580.196.07`
+  - vendor နှစ်ခုလုံးတွင် `GL_EXT_memory_object` နှင့် `GL_EXT_memory_object_fd` ရှိသည်
+- စစ်ဆေးချက် ၃ — installed runtime binary (`.../active/files/lib/wivrn/libopenxr_wivrn.so`)
+  ကို `strings` ဖြင့်စစ်ပြီး OpenGL swapchain လမ်းကြောင်းတွင်
+  `glCreateMemoryObjectsEXT`, `glImportMemoryFdEXT`, `GL_EXT_memory_object_fd`,
+  `Could not create OpenGL swapchain`, `Using GPU #%d with uuid %s suggested by runtime`
+  ရှိကြောင်း အတည်ပြုသည်။
+- အကြောင်းရင်း: Gazebo ၏ GLX context သည် **Intel Mesa** ပေါ်တွင် ရပြီး WiVRn server/runtime
+  Vulkan သည် **NVIDIA** ပေါ်တွင် ဖြစ်သည်။ WiVRn ၏ OpenGL swapchain သည် Vulkan image ကို
+  dma-buf FD အဖြစ် export လုပ်ပြီး app ၏ GL context ထဲတွင် `glImportMemoryFdEXT` ဖြင့်
+  import လုပ်ရာ GPU နှစ်ခုမတူသဖြင့် Mesa Intel gallium ပြိုကျသည်။ Plugin code bug မဟုတ်ပါ။
+
+### $\color{cyan}{\text{၇။ ဖြေရှင်းချက်နှင့် အတည်ပြုချက် (Fixed, Verified)}}$
+
+ဖြေရှင်းချက်: `gz sim` ကို PRIME render offload env နှစ်ခုနှင့် run ခြင်း:
+
+```bash
+# CLI
+cd /home/dolores/Desktop/Git/openxr_gazebo_plugin
+unset PYTHONPATH PYTHONHOME
+V=openxr_ws/VRRobotics
+GZ_GUI_PLUGIN_PATH="$PWD/$V/build" \
+GZ_SIM_SYSTEM_PLUGIN_PATH="$PWD/$V/build" \
+__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia \
+nohup gz sim --force-version 8 -v 4 \
+  --gui-config "$V/simulators/gazebo_harmonic/config/gui.config" \
+  "$V/simulators/gazebo_harmonic/worlds/vr_interaction.sdf" > /tmp/gz_nvidia.log 2>&1 &
+```
+
+- GUI ပေါ်ရှိ **Start VR Session** ကို click ရန် `xdotool` မရှိသဖြင့် `apt-get download xdotool libxdo3`
+  ကို `/tmp` ထဲသာ download လုပ်ပြီး `dpkg-deb -x` ဖြင့် `/tmp/xdt` သို့ extract (system install မလုပ်)၊
+  `xdotool mousemove <x> <y> click 1` ဖြင့် click သည်။ Screenshot ကို Python PIL `ImageGrab` ဖြင့် ယူသည်။
+- အတည်ပြု ရလဒ် (`/tmp/gz_nvidia.log`):
+  - `[XRRuntime] OpenGL Vendor: NVIDIA Corporation`
+  - `[XRRuntime] OpenGL Renderer: NVIDIA GeForce GTX 1050 Ti/PCIe/SSE2`
+  - `[XRRuntime] OpenXR Session Created Successfully`, session state `1 → 2 → 3 → 4 → 5 (FOCUSED)`
+  - `[XRRuntime] Eye 0/1 | Resolution: 2198x2302 | Image count: 3 | Format: 0x8c43`
+  - `[XRRuntime] Stereo Swapchains Ready`
+  - `[GazeboOpenXR] VR Frame Loop Running`
+  - `Frame: ... predictedHz: 90 | appHz: 30–45 | Submitted layers: ...` (log ၏ frame counter)
+  - Quest screen အိပ်နေစဉ် `Tracking unavailable; projection skipped` / `Submitted layers: 0` ဖြစ်ခဲ့သည်
+- Quest နှိုးခြင်း:
+  ```bash
+  # CLI
+  adb -s 3487C10J610BTW shell input keyevent KEYCODE_WAKEUP
+  adb -s 3487C10J610BTW shell dumpsys power | grep mWakefulness=   # → mWakefulness=Awake
+  ```
+  နှိုးပြီးနောက် log တွင် `[XRCamera] Tracking origin aligned to Gazebo world anchor ...`,
+  `[XRRuntime] Stereo swapchain copy SUCCESS`, `[XRRuntime] Stereo projection layer submitted`,
+  `[XRQuadLayer] Created 1024x640 swapchain with 3 images` (dashboard) ပေါ်လာသည်။
+  Headset ကို မဝတ်ထားသဖြင့် ခဏအကြာ session state `5 → 4 → 3` ပြန်ကျပြီး `shouldRender: 0`
+  ဖြစ်သည် (မျှော်လင့်အတိုင်း)။
+- သတိပြုရန်: `[XRDevice] Expected meta_quest_3s but the runtime reports meta_quest_3` warning
+  သည် session ကို မတားဆီးပါ။ Controller မကိုင်ထားချိန် `interaction profile: <none>`,
+  `gripValid=0` ဖြစ်နေသည်။
+- ပြောင်းထားသော ဖိုင်များ:
+  - `openxr_ws/VRRobotics/README.md` — Run command တွင် PRIME env နှစ်ခုထည့်၊
+    **Error ဖြေရှင်းနည်း** အပိုင်း (လက္ခဏာ/အကြောင်းရင်း/စစ်ဆေးနည်း/ဖြေရှင်းနည်း/အတည်ပြုနည်း) ထည့်
+  - `readme/ubuntu24_setup_log_2026-12-18.md` — ဤ log ဖိုင်
+- Temp artifacts (system ထဲ မထည့်ထား): `/tmp/glxprobe.c`, `/tmp/glxext.c`, `/tmp/xdt/`,
+  `/tmp/root.png`, `/tmp/gz_nvidia.log`; run နေသော gz sim pid `53024` (server), `53025` (gui)။
+
+### $\color{cyan}{\text{Unresolved}}$
+
+- Frame rate / performance (90 Hz) baseline မတိုင်းရသေး (`-v 4` logging ကြောင့် appHz ~30–45)
+- Controller input live (trigger/grab) စမ်းသပ်ရန် Quest controller နှိုး/ကိုင်ထားရန် လိုသည်
+  (`interaction profile: <none>`, `gripValid=0` ဖြစ်နေသေးသည်)
+- Quest ကို ဝတ်ထားစဉ် session state `FOCUSED` ဆက်ထိန်းနေကြောင်း နှင့် headset display
+  ပေါ် မြင်ကွင်းမှန်ကန်မှုကို လူကိုယ်တိုင် စစ်ရန် လိုသည်
